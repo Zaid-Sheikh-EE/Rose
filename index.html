@@ -307,47 +307,86 @@ function garden(t){
  }
  ctx.globalAlpha=1
 }
+// Every flower carries a small cluster of the portrait's blossoms.
+// The clusters travel on tilted orbits and are planted once they arrive.
+let planted=0
+function planOrbits(cells){
+ for(const buds of cells.values()){
+  const p=seeds[landing.length%seeds.length]
+  const x=buds.reduce((n,b)=>n+b.x,0)/buds.length
+  const y=buds.reduce((n,b)=>n+b.y,0)/buds.length
+  const ring=p.k%3, lean=[-.47,.35,.06][ring]
+  const edge=clamp(Math.hypot(x-79,y-87)/100)
+  const spread=.58*p.speed+.31*edge+.11*(y/180)
+  const arrive=9.75+8.25*spread
+  const speed=.97+.19*ring+.19*p.v
+  const radius=[227,209,232][ring]+(p.r-.64)*39
+  const flat=[.58,.74,1.06][ring]
+  const size=5.5+13*pow((p.d-5)/21,2)+(p.u>.95?8:0)
+  landing.push({buds,x,y,p,arrive,speed,radius,flat,size,
+   turn:Math.atan2(y-90,x-94),distance:Math.hypot(x-94,y-90),
+   ca:cos(lean),sa:sin(lean),duration:1.56+.72*p.v})
+ }
+ landing.sort((a,b)=>a.arrive-b.arrive)
+}
+function plantThrough(t){
+ const layer=portrait.getContext('2d')
+ if(planted&&landing[planted-1].arrive>t){
+  layer.clearRect(0,0,portrait.width,portrait.height)
+  planted=0
+ }
+ while(planted<landing.length&&landing[planted].arrive<=t){
+  for(const b of landing[planted++].buds)
+   layer.drawImage(b.img,(b.x-b.d/2)*5,(b.y-b.d/2)*5,b.d*5,b.d*5)
+ }
+}
+function magnification(t){return (2.63+.065*sin(t*.55))*(.89+.11*smooth(9,17.8,t))}
 function swarm(t){
- const spin=smooth(7.25,10.85,t),out=smooth(10,11.95,t)
- const moon=smooth(5.65,7.55,t)*(1-smooth(8.15,10.45,t))
+ const moon=smooth(5.65,7.55,t)*(1-smooth(8.1,10.45,t))
  if(moon){
   ctx.globalAlpha=moon;const x=130+sin(t)*22,y=235+sin(.7*t)*49
-  glow(ctx,x,y,195,'#c7c8ff');glow(ctx,x,y,104,'#ffe2f8');disc(ctx,x,y,25,'#fffaf6');ctx.globalAlpha=1
+  glow(ctx,x,y,195,'#c7c8ff');glow(ctx,x,y,104,'#ffe2f8');disc(ctx,x,y,25,'#fffaf6')
  }
- for(const p of seeds){
-  const flight=smooth(5.5+p.speed*.98,7.96+p.speed*.45,t)
-  const a=p.a+spin*(5.7+p.speed*3)+t*.17
-  const r=p.r*(395-251*spin)+out*(p.speed>.81?420:75)
-  let x=mix((p.u-.5)*W,r*cos(a),flight)
-  const startY=(H+620)/2+35+120*p.v
-  let y=mix(startY,263+r*sin(a),flight)
-  x+=sin(flight*PI)*sin(p.a+3*t)*25
-  let size=p.d*(.39+1.24*smooth(7.93,9.65,t))*(1-.83*out)
-  const land=p.speed<.81?smooth(9.41+p.speed,11.12+p.speed*.59,t):0
-  let img=small[p.k]
-  if(land){
-   const dest=landing[floor(p.u*landing.length)]
-   const z=(2.63+.065*sin(t*.55))*(.72+.28*smooth(10.12,11.73,t))
-   x=mix(x,(dest.x-94)*z,land);y=mix(y,262+sin(.85*t)*3+(dest.y-90)*z,land)
-   size=mix(size,dest.d*z,land)
-   if(land>.74)img=dest.img
+ const z=magnification(t),cy=262+sin(.85*t)*3
+ for(let i=planted;i<landing.length;i++){
+  const b=landing[i],p=b.p,remaining=b.arrive-t
+  const rise=smooth(5.52+.95*p.v,8.12+.62*p.v,t)
+  if(rise<=0||remaining<=0)continue
+  const settle=smooth(0,b.duration,remaining)
+  // The angular velocity eases to zero at the destination.
+  const theta=b.turn-b.speed*(remaining<.8?remaining*remaining/1.6:remaining-.4)
+  const u=cos(theta),v=sin(theta),r=b.radius+7*sin(p.a+t*.94)
+  const ox=r*(b.ca*u-b.sa*b.flat*v),oy=r*(b.sa*u+b.ca*b.flat*v)
+  const x=mix((p.u-.5)*W,mix(b.distance*z*u,ox,settle),rise)+sin(rise*PI)*sin(p.a+2*t)*27
+  const y=mix((H+620)/2+35+120*p.r,cy+mix(b.distance*z*v,oy,settle),rise)
+  if(y>(H+620)/2+30||y<(620-H)/2-30||abs(x)>W/2+30)continue
+  const depth=.5+.5*v,unfurl=1-smooth(.05,.65,remaining)
+  const size=mix(7,b.size*(.74+.42*depth),settle)*(.62+.38*rise)
+  const opacity=rise*(.56+.39*depth)*(.84+.16*cos(p.a+t))
+  if(unfurl<1){
+   ctx.globalAlpha=opacity*(1-unfurl)
+   sprite(small[p.k],x,y,size)
+   if(b.size>20){
+    ctx.globalAlpha*=.45
+    sprite(spark,x-size*.34,y-size*.31,size*1.21)
+   }
   }
-  if(y>(H+620)*.5+30||y<(620-H)*.5-30||abs(x)>W/2+30)continue
-  ctx.globalAlpha=flight*(.42+.57*p.speed)*(1-out)
-  sprite(img,x,y,size)
+  if(unfurl>0){
+   ctx.globalAlpha=unfurl
+   const open=.58+.42*unfurl
+   for(const bud of b.buds)
+    sprite(bud.img,x+(bud.x-b.x)*z*open,y+(bud.y-b.y)*z*open,bud.d*z*open)
+  }
  }
  ctx.globalAlpha=1
- const flash=smooth(8.7,10.14,t)*(1-smooth(10.14,11.55,t))
- if(flash){ctx.globalAlpha=flash;glow(ctx,0,240,335,'#ffb37c');glow(ctx,0,238,226,'#ffcaba');ctx.globalAlpha=1}
 }
-
 // Sample the encrypted palette map at two planting densities.
 let portrait,accents=[],landing=[]
 function plantPortrait(map){
  const silhouette=new Path2D('M5 181 Q14 141 39 122 L49 116 L45 106 Q28 106 29 88 L33 85 Q21 38 56 25 Q61 11 90 16 Q107 1 126 18 L119 18 Q130 23 126 36 Q122 24 110 26 Q130 44 118 80 Q145 82 160 114 Q180 122 187 138 L187 187 H0 Z')
  const face=new Path2D('M36 89 Q37 53 51 49 Q60 46 93 65 Q103 62 109 76 L116 86 L130 119 Q122 145 95 138 L81 131 Q64 134 51 104 L32 103 Z')
  const mask=surface(187),c=mask.getContext('2d')
- const all=surface(935),p=all.getContext('2d')
+ const cells=new Map()
  const palette=[
  ['#0a031c','#23113b','#71225a','#d93977','#ff89a0','#ffcc95'],
  ['#060924','#17194b','#4142a8','#b648a6','#e885c4','#ffc4ca'],
@@ -382,30 +421,36 @@ function plantPortrait(map){
   const img=stamps[k][Math.round(31*clamp(value))]
   if(inFace&&abs(y-110+.39*(x-72))<3&&x>59&&x<84&&v<.59){k=2;value*=.83}
   const d=size*(.79+.41*rand())
-  if(rand()<.14)landing.push({x,y,img,d})
-  p.drawImage(img,(x-d/2)*5,(y-d/2)*5,d*5,d*5)
+  // Keep the original planting sequence and palette.
+  const a=rand()*TAU
+  const radius=(inFace?5.2:3.1)*sqrt((x*7.13+y*11.19)%1)
+  const cell=floor((x+cos(a)*radius)/3.65)+64*floor((y+sin(a)*radius)/3.65)
+  if(!cells.has(cell))cells.set(cell,[])
+  cells.get(cell).push({x,y,img,d})
   if(!detail&&rand()<.019)accents.push({x,y,img,d,phase:rand()*TAU})
  }
  for(let y=5;y<184;y+=1.47)for(let x=3;x<186;x+=1.61)add(x+rand(),y+rand(),3.55,false)
  for(let y=45;y<143;y+=.78)for(let x=28;x<135;x+=.8)add(x+rand()*.5,y+rand()*.5,1.87,true)
- portrait=all
+ portrait=surface(935)
+ planOrbits(cells)
 }
 function reveal(t){
- const appear=smooth(10.12,11.73,t)
+ const appear=smooth(9.45,15.8,t)
  const bob=sin(.85*t)*3
  ctx.save();ctx.translate(0,262+bob)
  ctx.globalAlpha=appear;glow(ctx,-20,-55,281,'#751847')
- const scale=(2.63+.065*sin(t*.55))*(.72+.28*appear)
+ const scale=magnification(t)
  ctx.scale(scale,scale);ctx.translate(-94,-90)
+ ctx.globalAlpha=1
  ctx.drawImage(portrait,0,0,187,187)
- ctx.globalAlpha=appear
+ ctx.globalAlpha=smooth(17,18.4,t)
  for(const b of accents){
   const d=b.d*(1.48+.28*cos(t*1.5+b.phase))
   ctx.drawImage(b.img,b.x-d/2,b.y-d/2,d,d)
   if(sin(t*2+b.phase)>.995)sprite(spark,b.x,b.y,7)
  }
  ctx.restore()
- ctx.globalAlpha=smooth(9.6,11.4,t)
+ ctx.globalAlpha=smooth(15.65,18.45,t)
  for(let i=0;i<34;i++){
   const p=flies[i],a=TAU*i/24+t*.36+.14*sin(t+p.a)
   let x=(194+38*p.y)*cos(a),y=254+239*sin(a)
@@ -699,14 +744,17 @@ const cues=[
  [5.34,'camera.follow(wings)'],
  [6.14,'sky.light(stars, moon)'],
  [7.05,'garden.release(petals)'],
- [8.16,'petals.dance(spiral)'],
+ [8.16,'flowers.orbit(starlight)'],
  [9.42,'// All those flowers, one familiar face'],
- [10.45,'const portrait = petals.gather()'],
- [11.72,'portrait.float(softly)'],
- [12.74,'butterflies.circle(portrait)'],
- [13.35,'starlight.shimmer()'],
- [14.35,'// And there you are.'],
- [15.27,'garden.deliver(letter)']
+ [10.45,'const portrait = new Portrait()'],
+ [11.72,'flowers.spiral(inward)'],
+ [13.12,'portrait.gather(roses)'],
+ [14.41,'portrait.gather(violets)'],
+ [15.68,'butterflies.circle(portrait)'],
+ [16.86,'portrait.float(softly)'],
+ [17.92,'starlight.shimmer()'],
+ [18.9,'// And there you are.'],
+ [20.1,'garden.deliver(letter)']
 ]
 function code(t){
  let i=cues.length-1;while(i>0&&cues[i][0]>t)i--
@@ -744,11 +792,11 @@ function paint(){
   ctx.globalAlpha=1-smooth(5.5,8.18,t)
   ctx.fillStyle='#13031e3b';ctx.fillRect(-W/2,-off,W,H);ctx.globalAlpha=1
  }
- if(t>5.5&&t<12)swarm(t)
+ if(t>5.5)plantThrough(t)
  
  const flight=delivery?t-delivery.start:-1
  if(flight>=0&&flight<.84)fly(flight)
- if(t>9.89){
+ if(t>9.45){
   ctx.save()
   const back=smooth(0,1.48,flight),pull=reduced?0:back
   ctx.translate(0,262+pull*72);ctx.scale(1-pull*.25,1-pull*.25);ctx.translate(0,-262)
@@ -758,6 +806,7 @@ function paint(){
    ctx.fillRect(-W/2,-off,W,H)
   }
  }
+ if(t>5.5&&planted<landing.length)swarm(t)
  if(flight>=.84)fly(flight)
  if(flight>=4.73)received()
  for(const b of dust){
@@ -768,10 +817,10 @@ function paint(){
   else disc(ctx,x,y,b.d*.41,'#ffe3b7')
  }
  ctx.globalAlpha=1
- if(t<16.9)code(t)
- if(t>15.15&&!caption.querySelector('em'))caption.innerHTML='<em>Some things are worth overengineering.</em>'
- caption.style.opacity=1-smooth(14.6,15.14,t)+smooth(15.15,15.95,t)
- if(t>=16.9&&!done){
+ if(t<21.65)code(t)
+ if(t>19.9&&!caption.querySelector('em'))caption.innerHTML='<em>Some things are worth overengineering.</em>'
+ caption.style.opacity=1-smooth(19.35,19.89,t)+smooth(19.9,20.7,t)
+ if(t>=21.65&&!done){
   done=true;panel.classList.add('final');$('#actions').inert=false
   stage.disabled=false;stage.classList.add('ready')
  }
@@ -817,7 +866,7 @@ function resume(){
  if(!paused&&!dialog.open&&!document.hidden)nextFrame()
 }
 function begin(skip){
- paused=skip&&!opening;done=false;time=skip?18:0
+ paused=skip&&!opening;done=false;time=skip?22:0
  stage.disabled=true;stage.classList.remove('ready')
  panel.classList.remove('final');$('#actions').inert=true
  caption.innerHTML='<b>You wanted flowers.</b><br>So I turned a whole garden into you.'
