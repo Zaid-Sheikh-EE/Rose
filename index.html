@@ -1,0 +1,153 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name="robots" content="noindex, nofollow, nosnippet"><meta name="referrer" content="no-referrer"><title>A Rose in Words</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#fbe8d5;background:radial-gradient(ellipse at 50% 37%,#331923 0%,#150f16 53%,#0e0c11 95%);font:18px Georgia,serif;text-align:center}main{height:100svh;min-height:485px;display:flex;align-items:center;flex-direction:column;padding:5svh 12px 3svh}small,button,label{font:11px Arial,sans-serif;letter-spacing:.18em;text-transform:uppercase}small{color:#d89a90}h1{font:italic clamp(36px,6svh,68px) Georgia;margin:8px 0 0}button{background:none;color:inherit;border:0;cursor:pointer;padding:15px}#flower{flex:1;min-height:0;width:100%;padding:0;letter-spacing:normal;text-transform:none}#rose{height:100%;width:100%;object-fit:contain;display:block}
+#open,#back{border:1px solid #be807f;border-radius:50px;padding:15px 24px;color:#ffd5c9}
+#open:hover,#back:hover{background:#ffffff09}
+#scene{position:fixed;inset:0;pointer-events:none;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:24px;opacity:0}
+#scene.active{pointer-events:auto}
+article{width:min(450px,90vw);padding:clamp(23px,7vw,42px);border-radius:5px;background:linear-gradient(120deg,#fff6e8,#fae7d2);color:#421927;text-align:left;max-height:calc(100svh - 100px);overflow:auto;box-shadow:0 15px 60px #10050a77;outline:1px solid #ad765452;outline-offset:-10px}
+h2{font:italic 34px Georgia,serif;margin:0 0 20px}p{white-space:pre-wrap;overflow-wrap:anywhere;font:clamp(17px,4.8vw,21px)/1.55 Georgia,serif;margin:0;font-kerning:none;font-variant-ligatures:none}
+footer{text-align:center;color:#963951;margin-top:18px;font-size:24px}
+#air{position:fixed;inset:0;pointer-events:none;width:100%;height:100%}
+button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+@media(max-height:550px){main{padding:8px;min-height:260px}article{padding:20px}h2,footer{margin:0}p{font-size:16px}}
+</style>
+<main inert style="visibility:hidden"><small>A rose in words</small><h1 id="who"></h1>
+<button id="flower" aria-label="Read the letter"><canvas id="rose" width="1600" height="2020" aria-hidden="true"></canvas></button>
+<button id="open">Read my letter &nbsp; ♡</button></main>
+<div id="scene" inert><article><h2 id="hello"></h2><p id="words"></p><footer>❦</footer></article><button id="back">Back to the rose</button></div>
+<canvas id="air" aria-hidden="true" hidden></canvas>
+<script>
+const $=s=>document.querySelector(s), rose=$('#rose'), ctx=rose.getContext('2d'),air=$('#air'),pen=air.getContext('2d'),scene=$('#scene'),main=$('main'),words=$('#words'),pool=[]
+ctx.scale(4,4)
+ctx.textAlign='center'
+let nameText,message
+function render(){
+$('#who').textContent='For '+nameText;$('#hello').textContent=nameText+',';$('#words').textContent=message
+ctx.clearRect(0,0,400,505);pool.length=0
+let pos=0,letters=Array.from(message.replace(/\s+/g,' ')+'   ♡   ')
+const path=document.createElementNS('http://www.w3.org/2000/svg','path')
+function line(d,color,size=7,trans=null,bg='none'){
+ const [cx,cy,k]=trans||[0,0,1]
+ ctx.save();ctx.translate(cx,cy);ctx.scale(k,k);ctx.translate(-cx,-cy)
+ if(bg!='none'){ctx.fillStyle=bg;ctx.fill(new Path2D(d))}
+ path.setAttribute('d',d)
+ const len=path.getTotalLength(),n=Math.ceil(len/4),points=[]
+ for(let j=0;j<=n;j++)points.push(path.getPointAtLength(j*len/n))
+ ctx.font=size+'px Georgia,serif';ctx.fillStyle=color
+ for(let l=0;l<len;){
+  const ch=letters[pos++%letters.length],w=Math.max(size*.24,ctx.measureText(ch).width)+.2
+  let u=Math.min(n-.001,(l+w/2)*n/len),j=Math.floor(u),a=points[j],b=points[j+1]
+  let x=a.x+(b.x-a.x)*(u-j),y=a.y+(b.y-a.y)*(u-j),r=Math.atan2(b.y-a.y,b.x-a.x)
+  l+=w;if(ch===' ')continue
+  ctx.save();ctx.translate(x,y);ctx.rotate(r);ctx.fillText(ch,0,0);ctx.restore()
+  pool.push({ch,x:cx+(x-cx)*k,y:cy+(y-cy)*k,r,color,size:size*k})
+ }
+ ctx.restore()
+}
+function petal(d,x,y,c,bg,n,size=7){
+for(let j=0;j<n;j++){let k=1-j*.085;line(d,c[j%c.length],size/k,[x,y,k],j?'none':bg)}
+}
+for(let j=-1;j<2;j++)line('M'+(190+j*6)+' 478 Q218 376 '+(198+j*6)+' 253','#94b891',6)
+let green=['#bdd7a7','#729971','#577c62']
+petal('M201 397 Q117 399 65 316 Q171 305 201 397',145,351,green,'#12231e',7,6)
+petal('M205 362 Q223 288 339 283 Q297 368 205 362',270,324,green,'#12231e',7,6)
+line('M65 316 Q152 343 201 397','#def0b4',6);line('M205 362 Q278 305 339 283','#def0b4',6)
+let pink=['#ffb6ae','#f57688','#db4966','#ad304e'],dark='#3e0c20'
+petal('M53 150 C19 65 110 43 148 48 Q189 1 249 36 C327 29 377 103 335 172 Q211 291 53 150',199,121,pink,dark,10)
+petal('M86 153 C69 47 241 23 298 93 C351 178 189 247 86 153',194,126,pink,dark,9)
+petal('M125 124 C109 65 249 49 270 120 C282 171 143 185 125 124',197,116,pink,dark,7)
+line('M153 118 C156 77 240 83 240 111 C242 144 173 136 174 111 C175 94 220 96 218 112 Q215 127 192 111','#ffd1af',8)
+petal('M62 88 C127 143 232 92 280 213 Q218 311 114 227 Q51 194 62 88',156,183,pink,dark,8)
+petal('M310 72 C307 158 110 123 109 248 C252 313 369 202 310 72',230,198,pink,dark,9)
+petal('M22 132 C82 151 175 157 213 269 Q85 295 46 208 Q42 165 22 132',121,211,pink,dark,8)
+petal('M82 247 C158 271 261 148 378 148 C348 183 369 246 273 268 Q171 305 82 247',240,234,pink,dark,8)
+}
+
+let opened=false,animating=false,frame
+const clamp=t=>Math.max(0,Math.min(1,t)),ease=t=>clamp(t)**2*(3-2*clamp(t))
+function finish(){
+ cancelAnimationFrame(frame);animating=false;air.hidden=true
+ main.style.opacity=opened?0:1;scene.style.opacity=opened?1:0
+ main.inert=opened;scene.inert=!opened;scene.classList.toggle('active',opened)
+ words.style.opacity=1
+ $(opened?'#back':'#open').focus({preventScroll:true})
+}
+function morph(to){
+ if(animating||to===opened)return
+ animating=true;opened=to
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches)return finish()
+ const box=rose.getBoundingClientRect(),scale=Math.min(box.width/400,box.height/505)
+ const ox=box.left+(box.width-400*scale)/2,oy=box.top+(box.height-505*scale)/2
+ const dpi=Math.min(devicePixelRatio,2)
+ air.hidden=false;air.width=innerWidth*dpi;air.height=innerHeight*dpi
+ pen.scale(dpi,dpi);pen.textAlign='center';pen.font='32px Georgia,serif'
+ const font=parseFloat(getComputedStyle(words).fontSize),card=$('article')
+ if(to)card.scrollTop=0
+ const bounds=card.getBoundingClientRect(),range=document.createRange()
+ let particles=[],byChar=new Map()
+ for(const g of pool){if(!byChar.has(g.ch))byChar.set(g.ch,[]);byChar.get(g.ch).push(g)}
+ function launch(g,target,index){
+  let x=ox+g.x*scale,y=oy+g.y*scale,angle=Math.atan2(g.y-180,g.x-200)+.65+(Math.random()-.5)*.8
+  let radius=(55+Math.random()*130)*Math.min(1,scale)
+  particles.push({...g,x,y,dx:radius*Math.cos(angle),dy:radius*Math.sin(angle)-48,delay:Math.random()*.075+index*.11,target})
+ }
+ let offset=0
+ for(const ch of message){
+  range.setStart(words.firstChild,offset);offset+=ch.length;range.setEnd(words.firstChild,offset)
+  if(!ch.trim())continue
+  const rect=range.getBoundingClientRect(),list=byChar.get(ch)
+  if(!list||rect.top<bounds.top||rect.bottom>bounds.bottom)continue
+  launch(list[Math.floor(Math.random()*list.length)],{x:rect.left+rect.width/2,y:rect.top+rect.height/2+font*.33},offset/message.length)
+ }
+ for(let i=0;i<230;i++)launch(pool[Math.floor(Math.random()*pool.length)],null,0)
+ main.inert=scene.inert=true
+ let start=performance.now()
+ function draw(now){
+  const t=clamp((now-start)/(to?1750:1250)),v=to?t:1-t
+  main.style.opacity=1-ease(v/.34)
+  scene.style.opacity=ease((v-.38)/.43)
+  words.style.opacity=ease((v-.91)/.09)
+  pen.clearRect(0,0,innerWidth,innerHeight)
+  for(const g of particles){
+   const u=clamp((v-g.delay)/.72),p=ease((u-.19)/.81),swell=Math.sin(Math.PI*ease(u))
+   if(!u)continue
+   const a=g.target?ease(u*8)*(1-ease((v-.91)/.09)):ease(u*8)*(1-ease((u-.17)/.58))
+   if(!a)continue
+   let dest=g.target||g,x=g.x+(dest.x-g.x)*p+g.dx*swell,y=g.y+(dest.y-g.y)*p+g.dy*swell
+   let z=(g.size*scale*(1-p)+font*p+4*swell)/32
+   pen.save();pen.translate(x,y);pen.rotate(g.r*(1-p)+swell*.55);pen.scale(z,z)
+   pen.globalAlpha=a;pen.fillStyle=g.color;pen.fillText(g.ch,0,0)
+   if(g.target&&v>.49){pen.globalAlpha=a*ease((v-.49)/.3);pen.fillStyle='#421927';pen.fillText(g.ch,0,0)}
+   pen.restore()
+  }
+  if(t<1)frame=requestAnimationFrame(draw);else finish()
+ }
+ frame=requestAnimationFrame(draw)
+}
+$('#open').onclick=$('#flower').onclick=()=>morph(true)
+$('#back').onclick=()=>morph(false)
+addEventListener('keydown',e=>{if(e.key==='Escape')morph(false)})
+addEventListener('resize',()=>{if(animating)finish()})
+
+async function unlock(fragment) {
+ const raw=Uint8Array.from(atob(fragment.replace(/-/g,'+').replace(/_/g,'/')),x=>x.charCodeAt(0))
+ const key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt'])
+ const bytes=Uint8Array.from(atob('LiorOrO27PjvzFASjbvx7CKLj9fuUM32h09MapYy0AR4CjRDcA/+pETprSdiZKQXmTxcDpx1YDBJeTNnA3ggpwntdPT0x4GnAgq+qhFA1Aiqrh/ytGOCHO1/pNTZMP4x0vRZJcPvhoYX54hm/FOFqdMEvjpIuLCTl8FfJIE6gCY400O7vWXFlWqVqFTxrKItMRHIqym+08O/aeIqD6esc/aU/1x6Z97NxGEMT1JOJBV5LMmtEj6rZqRfqDMUN+PLFNv0WMD9JnrOtyUhlzM6uvUYiJt+CC3K6YGVvR9OnOOOKgdmfjVG'),x=>x.charCodeAt(0))
+ const result=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12)},key,bytes.slice(12))
+ return JSON.parse(new TextDecoder().decode(result))
+}
+async function start(){
+ try{
+  ;[nameText,message]=await unlock(location.hash.slice(1))
+  render()
+  main.inert=false
+  main.style.visibility='visible'
+ }catch{
+  main.innerHTML='<h1>A rose in words</h1><p>Open the full link to see your rose.</p>'
+  main.style.visibility='visible'
+ }
+}
+onhashchange=()=>location.reload()
+start()
+</script></html>
