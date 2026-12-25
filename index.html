@@ -28,8 +28,11 @@ i{width:.76em;height:.76em;background:#f57675;border-radius:50%}i+i{background:#
 #actions button{padding:13px 25px;border-radius:40px;border:1px solid #ddab9a99;font:italic clamp(17px,2.4svh,23px) Georgia;background:#32172e66}
 #actions #again{margin:5px auto 0;display:block;border:0;background:none;font:11px system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#d6c1d4}
 #panel.final #editor{opacity:0}#panel.final #actions{opacity:1}
-dialog{background:linear-gradient(125deg,#fffaf0,#f8e4cf);color:#421927;width:min(430px,90vw);padding:clamp(26px,7vw,40px);border:0;outline:1px solid #aa665955;outline-offset:-10px;border-radius:6px;max-height:90svh}
-dialog::backdrop{background:#040214bd}h2{font:italic 35px Georgia;margin:0 0 16px}
+dialog{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:none;background-color:#040214bd;overflow:hidden;outline:none}
+dialog[open]{display:grid;place-items:center}
+dialog::backdrop{background:transparent}
+#paper{position:relative;overflow:auto;overscroll-behavior:contain;background:linear-gradient(125deg,#fffaf0,#f8e4cf);color:#421927;width:min(430px,90vw);padding:clamp(26px,7vw,40px);border:0;outline:1px solid #aa665955;outline-offset:-10px;border-radius:6px;max-height:90svh}
+h2{font:italic 35px Georgia;margin:0 0 16px}
 p{white-space:pre-wrap;font:clamp(17px,4.8vw,21px)/1.55 Georgia;margin:0 0 20px}
 #close{display:block;margin:auto;padding:10px 16px;font:italic 17px Georgia;color:#943455}
 #lock{position:fixed;inset:0;display:grid;align-content:center;text-align:center;padding:20px;background:#080716}
@@ -52,9 +55,15 @@ p{white-space:pre-wrap;font:clamp(17px,4.8vw,21px)/1.55 Georgia;margin:0 0 20px}
 #caption{transition:opacity .35s}
 #view.sending+#panel{background:#040414;border-color:transparent}
 #panel{transition:background .6s,border-color .6s}
-dialog[open]{animation:unfold .72s cubic-bezier(.21,.81,.27,1) both}
+dialog[open] #paper{animation:unfold .72s cubic-bezier(.21,.81,.27,1) both}
 dialog[open] h2,dialog[open] p,dialog[open] button{animation:ink .55s .32s both}
-dialog[open]::backdrop{animation:ink .45s both}
+dialog[open]{animation:veil .45s both}
+@keyframes veil{from{background-color:transparent}}
+dialog.parting[open],dialog.parting[open] #paper{animation:none}
+dialog.parting #paper{pointer-events:none;overflow:hidden}
+dialog.parting[open] #paper :is(h2,p,button){animation:none;opacity:var(--ink,1)}
+#drift{position:absolute;inset:0;pointer-events:none}
+
 @keyframes unfold{from{transform:translateY(7%) scale(.67,.09);opacity:0}25%{opacity:1}to{transform:none;opacity:1}}
 @keyframes ink{from{opacity:0}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){*,*::backdrop{animation:none!important;transition:none!important}}
@@ -75,7 +84,7 @@ dialog .sound{top:18px;left:auto;right:18px;color:#943455;background:transparent
 <div id="panel"><div id="editor" aria-hidden="true"><header><i></i><i></i><i></i>her-garden.js <span id="by"></span></header><div id="lines"></div></div>
 <div id="actions" inert><button id="read">Read my letter &nbsp;♡</button><button id="again">↻ &nbsp; Replay garden</button></div></div>
 </main>
-<dialog><button class="sound silent" hidden aria-label="Play music"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9H7L12 5V19L7 15H3Z"/><path class="waves" d="M16 8Q20 12 16 16M19 5Q26 12 19 19"/><path class="cross" d="M16 10L21 15M21 10L16 15"/></svg></button><h2></h2><p></p><button id="close">Back to the garden</button></dialog>
+<dialog aria-labelledby="salutation"><article id="paper"><button class="sound silent" hidden aria-label="Play music"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9H7L12 5V19L7 15H3Z"/><path class="waves" d="M16 8Q20 12 16 16M19 5Q26 12 19 19"/><path class="cross" d="M16 10L21 15M21 10L16 15"/></svg></button><h2 id="salutation"></h2><p></p><button id="close">Back to the garden</button></article><canvas id="drift" hidden aria-hidden="true"></canvas></dialog>
 <div id="lock"><h2>A garden for you</h2><p>Opening…</p></div>
 <section id="intro" hidden><canvas id="wreath" aria-hidden="true"></canvas>
 <button id="begin"><h1></h1><span>Tap to begin</span></button><button id="still" style="height:auto;width:auto">Skip to portrait</button></section>
@@ -685,10 +694,110 @@ function deliver(){
 }
 function received(){
  post.hidden=true;paused=delivery.restorePause;delivery=null
+ $('#paper').scrollTop=0
  dialog.showModal()
  stage.disabled=false;$('#actions').inert=false
  panel.classList.remove('sending');$('#view').classList.remove('sending')
  resume()
+}
+
+// Let the paper break into blossoms along the same moving edge that releases them.
+let parting=null,petalStamps
+function carryAway(){
+ if(parting||!dialog.open)return
+ const page=$('#paper'),sky=$('#drift'),g=sky.getContext('2d')
+ const W=innerWidth,H=innerHeight,d=min(2,devicePixelRatio,1800/max(W,H))
+ dialog.classList.add('parting')
+ const box=page.getBoundingClientRect(),w=box.width,h=box.height
+ sky.width=round(W*d);sky.height=round(H*d);g.scale(d,d)
+ sky.hidden=false
+ if(!petalStamps){
+  petalStamps=[['#dd7883','#ffb7bc','#fff2df'],['#e6a368','#ffe1b0','#fffaf2'],
+   ['#b53065','#ef719c','#ffc5d9'],['#a86ba4','#e3b0e0','#ffebf6']].map(p=>blossom(p,2,64))
+ }
+ const wind=[],edge=x=>.54*x+.043*sin(11*x+.2)+.027*sin(30*x)+.012*cos(71*x)+.007*sin(153*x)
+ const step=clamp(w/430)*4+10
+ for(let y=step*.15;y<h+step*.3;y+=step*.84){
+  for(let x=step*.15;x<w+step*.3;x+=step){
+   const u=clamp((x+step*(rand()-.5))/w),v=clamp((y+step*(rand()-.5))/h)
+   const release=(edge(u)+1-v+.095)/1.73
+   const life=1.44+rand()*1.04,phase=rand()*TAU
+   const loose=rand()<.23
+   wind.push({x:box.left+w*u,y:box.top+h*v,birth:release*1.78-.055+rand()*.095,
+    life,phase,size:step*(loose ? .5+rand()*.54 : .82+rand()*1.14),
+    turn:(rand()-.5)*7.3,slide:rand()*.84-.18,rise:.38+rand()*.62,
+    img:pick(petalStamps),loose,light:rand()<.085})
+  }
+ }
+ const mainTime=time
+ let elapsed=0,prior=performance.now(),frame,backup
+ parting={progress:0}
+ function finish(){
+  cancelAnimationFrame(frame);clearTimeout(backup)
+  dialog.close()
+  dialog.classList.remove('parting')
+  dialog.style.removeProperty('background-color')
+  page.style.cssText=''
+  sky.hidden=true;sky.width=sky.height=1
+  parting=null
+  paint()
+  $('#read').focus({preventScroll:true})
+ }
+ function sweep(t){
+  const front=t/1.78,points=['0% 0%','100% 0%']
+  for(let j=100;j>=0;j--){
+   const y=clamp(1.095+edge(j/100)-1.73*front)
+   points.push(j+'% '+(100*y).toFixed(2)+'%')
+  }
+  const clip='polygon('+points.join(',')+')'
+  page.style.clipPath=clip;page.style.webkitClipPath=clip
+  page.style.setProperty('--ink',1-smooth(.05,1.22,t))
+  page.style.opacity=1-smooth(1.47,1.79,t)
+  dialog.style.backgroundColor='rgba(4,2,20,'+(.74*(1-smooth(.36,2.68,t)))+')'
+  g.clearRect(0,0,W,H)
+  for(const b of wind){
+   const age=t-b.birth
+   if(age<-.16||age>b.life)continue
+   const k=clamp(age/b.life),grow=smooth(-.16,.09,age),lift=k*k*(1.8-.8*k)
+   const air=reduced ? .09 : 1
+   const swirl=(sin(b.phase+k*5)-sin(b.phase))*.086
+   const x=b.x+air*w*(b.slide*lift+swirl+.23*k*k)
+   const y=b.y-air*(min(H,850)*b.rise*(.28*k+.72*lift)+w*.045*(cos(b.phase+6*k)-cos(b.phase)))
+   const size=b.size*grow*(1-.52*k)
+   if(x< -size||x>W+size||y< -size)continue
+   g.globalAlpha=grow*(1-smooth(.34,1,k))
+   g.save();g.translate(x,y);g.rotate(b.phase+k*b.turn*air)
+   g.scale(.35+.65*abs(cos(b.phase+air*k*6)),1)
+   if(b.loose){
+    g.scale(size*.43,size*.68)
+    g.beginPath();g.moveTo(0,1);g.bezierCurveTo(-1.35,.13,-.85,-1.22,0,-.88)
+    g.bezierCurveTo(1,-1.3,1.17,.27,0,1);g.fillStyle=b.turn>0?'#ffb7cc':'#ffeedc';g.fill()
+   }else g.drawImage(b.img,-size/2,-size/2,size,size)
+   g.restore()
+   if(b.light){
+    const s=size*(.85+.52*sin(10*k+b.phase))
+    g.drawImage(spark,x-size*.43-s/2,y-size*.39-s/2,s,s)
+   }
+  }
+  g.globalAlpha=1
+  parting.progress=smooth(.3,2.75,t)
+  if(!paused)time=mainTime+elapsed
+  paint()
+ }
+ function advance(){
+  cancelAnimationFrame(frame);clearTimeout(backup)
+  if(!dialog.open||!parting)return
+  const now=performance.now()
+  if(now-prior>=29){
+   elapsed+=min(.14,(now-prior)/1000);prior=now
+   const t=elapsed*(reduced?2.7:1.18)
+   if(t>=4.32){finish();return}
+   sweep(t)
+  }
+  frame=requestAnimationFrame(advance)
+  backup=setTimeout(advance,95)
+ }
+ sweep(0);advance()
 }
 
 const music=$('#music'),soundButtons=document.querySelectorAll('.sound')
@@ -798,7 +907,7 @@ function paint(){
  if(flight>=0&&flight<.84)fly(flight)
  if(t>9.45){
   ctx.save()
-  const back=smooth(0,1.48,flight),pull=reduced?0:back
+  const back=parting?1-parting.progress:smooth(0,1.48,flight),pull=reduced?0:back
   ctx.translate(0,262+pull*72);ctx.scale(1-pull*.25,1-pull*.25);ctx.translate(0,-262)
   reveal(t);ctx.restore()
   if(back){
@@ -908,7 +1017,9 @@ async function openGarden(){
  $('#still').onclick=()=>start(true)
  $('#again').onclick=()=>{playMusic(true);begin(false)}
  $('#read').onclick=stage.onclick=deliver
- $('#close').onclick=()=>dialog.close();dialog.onclose=resume
+ $('#close').onclick=carryAway
+ dialog.oncancel=e=>{e.preventDefault();carryAway()}
+ dialog.onclose=resume
  pause.onclick=()=>{
   paused=!paused
   if(paused)music.pause()
